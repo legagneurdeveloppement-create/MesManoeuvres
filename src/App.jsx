@@ -763,13 +763,20 @@ function sortGrades(list) {
     const newPersonnel = [...ticketData.personnel];
     const assignedNames = new Set();
 
-    // Clear existing names to allow re-randomization on each click
-    newPersonnel.forEach((row, index) => {
-      newPersonnel[index] = { ...row, nom: '', matricule: '', grade: '' };
+    // Preserve already-armed vehicles — only fill empty seats
+    // Collect already-assigned names to avoid re-assigning the same person
+    newPersonnel.forEach((row) => {
+      if (row.nom && row.nom.trim() !== '') {
+        assignedNames.add(row.nom);
+      }
     });
 
-    // Fill rows
+    // Fill only empty rows (skip already-armed vehicles)
     newPersonnel.forEach((row, index) => {
+      // Skip rows that already have a name assigned (preserve existing armament)
+      if (row.nom && row.nom.trim() !== '') {
+        return;
+      }
 
       const seatFonction = row.fonction ? row.fonction.trim().toUpperCase() : '';
       const engin = row.engin ? row.engin.trim() : '';
@@ -1254,7 +1261,7 @@ function sortGrades(list) {
             <div>
               <h2 className="section-title" style={{ textDecoration: 'none', textAlign: 'center', marginBottom: '1rem' }}>Liste des Fonctions</h2>
               <div className="mobile-card-list">
-                {availableFonctions.map((f, index) => (
+                {sortFonctions(availableFonctions).map((f, index) => (
                   <div key={index} className="mobile-card-item">
                     <div className="mobile-card-row">
                       <input type="text" className="mobile-card-input" value={f} placeholder="Nom de la fonction" onChange={(e) => {
@@ -1277,7 +1284,7 @@ function sortGrades(list) {
             <div>
               <h2 className="section-title" style={{ textDecoration: 'none', textAlign: 'center', marginBottom: '1rem' }}>Liste des Grades</h2>
               <div className="mobile-card-list">
-                {availableGrades.map((g, index) => (
+                {sortGrades(availableGrades).map((g, index) => (
                   <div key={index} className="mobile-card-item">
                     <div className="mobile-card-row">
                       <input type="text" className="mobile-card-input" value={g.nom} placeholder="Nom du grade" onChange={(e) => {
