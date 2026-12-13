@@ -1254,7 +1254,7 @@ function sortGrades(list) {
             <div>
               <h2 className="section-title" style={{ textDecoration: 'none', textAlign: 'center', marginBottom: '1rem' }}>Liste des Fonctions</h2>
               <div className="mobile-card-list">
-                {sortFonctions(availableFonctions).map((f, index) => (
+                {availableFonctions.map((f, index) => (
                   <div key={index} className="mobile-card-item">
                     <div className="mobile-card-row">
                       <input type="text" className="mobile-card-input" value={f} placeholder="Nom de la fonction" onChange={(e) => {
@@ -1277,7 +1277,7 @@ function sortGrades(list) {
             <div>
               <h2 className="section-title" style={{ textDecoration: 'none', textAlign: 'center', marginBottom: '1rem' }}>Liste des Grades</h2>
               <div className="mobile-card-list">
-                {sortGrades(availableGrades).map((g, index) => (
+                {availableGrades.map((g, index) => (
                   <div key={index} className="mobile-card-item">
                     <div className="mobile-card-row">
                       <input type="text" className="mobile-card-input" value={g.nom} placeholder="Nom du grade" onChange={(e) => {
