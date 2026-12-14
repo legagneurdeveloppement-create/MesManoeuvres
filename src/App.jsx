@@ -761,15 +761,15 @@ function sortGrades(list) {
 
   const fillRandomPersonnel = () => {
     const newPersonnel = [...ticketData.personnel];
-    const assignedNames = new Set();
+    const assignedNames = new Set(
+      newPersonnel
+        .map(row => (row.nom ? row.nom.trim() : ''))
+        .filter(nom => nom !== '')
+    );
 
-    // Clear existing names to allow re-randomization on each click
+    // Fill only unassigned rows so existing vehicles/assignments are preserved
     newPersonnel.forEach((row, index) => {
-      newPersonnel[index] = { ...row, nom: '', matricule: '', grade: '' };
-    });
-
-    // Fill rows
-    newPersonnel.forEach((row, index) => {
+      if (row.nom && row.nom.trim() !== '') return;
 
       const seatFonction = row.fonction ? row.fonction.trim().toUpperCase() : '';
       const engin = row.engin ? row.engin.trim() : '';
