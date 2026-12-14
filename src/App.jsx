@@ -178,7 +178,8 @@ function App() {
       ...p,
       permisVL: p.permisVL !== undefined ? p.permisVL : false,
       permisPL: p.permisPL !== undefined ? p.permisPL : false,
-      telephone: p.telephone || ""
+      telephone: p.telephone || "",
+      ntfyTopic: p.ntfyTopic || ""
     })).sort((a, b) => (a.nom || "").localeCompare(b.nom || ""));
   });
 
@@ -884,12 +885,23 @@ function sortGrades(list) {
   };
 
   const sendNtfyOD = async () => {
-    const topic = ntfyTopic.trim();
-    if (!topic) {
-      alert("Veuillez saisir un topic ntfy.sh (ex: cs-dijon-od).");
+    const assignedPersonnel = ticketData.personnel.filter(p => p.nom && p.nom.trim() !== '');
+    const personalTopics = [...new Set(
+      assignedPersonnel
+        .map(ap => pompiers.find(p => p.nom.trim() === ap.nom.trim())?.ntfyTopic?.trim())
+        .filter(Boolean)
+    )];
+
+    const globalTopic = ntfyTopic.trim();
+    if (globalTopic) {
+      localStorage.setItem('mesmanoeuvres_ntfy_topic', globalTopic);
+    }
+
+    const targetTopics = personalTopics.length > 0 ? personalTopics : (globalTopic ? [globalTopic] : []);
+    if (targetTopics.length === 0) {
+      alert("Aucun topic ntfy.sh configuré pour les pompiers armés (ni en topic global).");
       return;
     }
-    localStorage.setItem('mesmanoeuvres_ntfy_topic', topic);
 
     const motifText = selectedMotif ? selectedMotif.motif : 'Intervention';
     const codeText = selectedMotif && selectedMotif.code ? ` (${selectedMotif.code})` : '';
@@ -909,22 +921,29 @@ function sortGrades(list) {
     ].filter(Boolean);
 
     try {
-      const resp = await fetch('https://ntfy.sh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          topic,
-          title: `OD - ${motifText}${codeText}`,
-          message: lines.join('\n'),
-          priority: 4,
-          tags: ['rotating_light', 'fire_engine']
-        })
-      });
+      const results = await Promise.all(
+        targetTopics.map(topic =>
+          fetch('https://ntfy.sh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              topic,
+              title: `OD - ${motifText}${codeText}`,
+              message: lines.join('\n'),
+              priority: 4,
+              tags: ['rotating_light', 'fire_engine']
+            })
+          })
+        )
+      );
 
-      if (resp.ok) {
-        alert(`✅ Ordre de Départ envoyé sur ntfy.sh/${topic} !`);
+      const okCount = results.filter(r => r.ok).length;
+      if (okCount === targetTopics.length) {
+        alert(`✅ Ordre de Départ envoyé sur ${okCount} topic(s) ntfy.sh !`);
+      } else if (okCount > 0) {
+        alert(`⚠️ Envoyé sur ${okCount}/${targetTopics.length} topic(s) ntfy.sh.`);
       } else {
-        alert(`❌ Erreur lors de l'envoi sur ntfy.sh (code ${resp.status}).`);
+        alert(`❌ Erreur lors de l'envoi sur ntfy.sh.`);
       }
     } catch (err) {
       alert(`❌ Impossible de joindre ntfy.sh.\n\nVérifiez votre connexion internet.`);
@@ -1111,6 +1130,14 @@ function sortGrades(list) {
               </ul>
             </li>
           </ul>
+
+          <h2 className="section-title">7. Notifications Ordre de Départ via ntfy.sh (Gratuit)</h2>
+          <p>Vous pouvez envoyer l'Ordre de Départ complet directement sur les smartphones des pompiers via <strong>ntfy.sh</strong> (100 % gratuit, sans compte).</p>
+          <ul style={{ paddingLeft: '1.5rem', marginBottom: '1rem' }}>
+            <li><strong>Installer l'application :</strong> Chaque pompier installe l'application gratuite <strong>ntfy</strong> sur son téléphone (Google Play, App Store ou F-Droid) et suit un canal (<strong>topic</strong>).</li>
+            <li><strong>Envoi ciblé aux pompiers armés (Recommandé) :</strong> Dans <strong>"⚙️ Paramètres Personnel"</strong>, renseignez le champ <strong>"📲 Topic ntfy.sh"</strong> sur la fiche de chaque pompier. Lors du clic sur <strong>"📲 Envoyer ntfy.sh"</strong>, seuls les pompiers armés dans <strong>ARMEMENT DU VEHICULE</strong> recevront la notification.</li>
+            <li><strong>Envoi sur un topic global :</strong> Si aucun topic personnel n'est renseigné pour les pompiers armés, le message est envoyé sur le champ <strong>"Topic ntfy.sh"</strong> situé à côté du bouton d'envoi.</li>
+          </ul>
         </div>
       ) : showSettings ? (
         <div className="settings-container no-print">
@@ -1228,6 +1255,21 @@ function sortGrades(list) {
                       onClick={() => setQrModalPompier(p)}
                     >📱 QR</button>
                   ) : null}
+                </div>
+
+                {/* Ligne 3b : Topic ntfy.sh */}
+                <div className="mobile-card-row">
+                  <input
+                    type="text"
+                    className="mobile-card-input"
+                    placeholder="📲 Topic ntfy.sh (ex: cs-dijon-dupont)"
+                    value={p.ntfyTopic || ''}
+                    onChange={(e) => {
+                      const newP = [...pompiers];
+                      newP[index].ntfyTopic = e.target.value.trim();
+                      setPompiers(newP);
+                    }}
+                  />
                 </div>
 
                 {/* Ligne 4 : Fonctions */}
@@ -1696,8 +1738,9 @@ function sortGrades(list) {
             <ol style={{ paddingLeft: '1.25rem', lineHeight: '1.6', color: '#e2e8f0', fontSize: '14px' }}>
               <li><strong>Installer l'application ntfy</strong> sur votre téléphone (Google Play, App Store ou F-Droid), ou ouvrir <strong>ntfy.sh</strong> dans un navigateur.</li>
               <li>Dans l'application, appuyez sur <strong>+</strong> pour vous abonner à un <strong>topic</strong> (ex. : <code>cs-dijon-od</code> — choisissez un nom unique).</li>
-              <li>Saisissez exactement ce même nom de topic dans le champ <strong>Topic ntfy.sh</strong> de Mes Manœuvres (il sera mémorisé automatiquement).</li>
-              <li>Cliquez sur <strong>📲 Envoyer ntfy.sh</strong> : l'Ordre de Départ est envoyé instantanément sur tous les téléphones abonnés à ce topic.</li>
+              <li><strong>Envoi ciblé (Recommandé) :</strong> Dans <strong>Paramètres Personnel</strong>, renseignez le champ <strong>Topic ntfy.sh</strong> de chaque pompier : seuls les pompiers armés dans <strong>ARMEMENT DU VEHICULE</strong> recevront l'Ordre de Départ.</li>
+              <li><strong>Ou envoi global :</strong> Saisissez un topic commun dans le champ <strong>Topic ntfy.sh</strong> à côté du bouton d'envoi (utilisé si aucun topic personnel n'est configuré).</li>
+              <li>Cliquez sur <strong>📲 Envoyer ntfy.sh</strong> pour envoyer l'Ordre de Départ instantanément.</li>
             </ol>
             <div style={{ marginTop: '1.5rem', textAlign: 'right' }}>
               <button
