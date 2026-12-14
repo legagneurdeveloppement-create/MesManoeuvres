@@ -767,9 +767,10 @@ function sortGrades(list) {
         .filter(nom => nom !== '')
     );
 
-    // Fill only unassigned rows so existing vehicles/assignments are preserved
+    // Fill only unassigned non-separator rows so existing vehicles/assignments and separators are preserved
     newPersonnel.forEach((row, index) => {
       if (row.nom && row.nom.trim() !== '') return;
+      if ((!row.engin || row.engin.trim() === '') && (!row.fonction || row.fonction.trim() === '')) return;
 
       const seatFonction = row.fonction ? row.fonction.trim().toUpperCase() : '';
       const engin = row.engin ? row.engin.trim() : '';
