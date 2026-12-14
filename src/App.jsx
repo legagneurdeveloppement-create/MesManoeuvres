@@ -169,6 +169,8 @@ function App() {
 
   // Settings state for firemen
   const [qrModalPompier, setQrModalPompier] = useState(null);
+  const [ntfyTopic, setNtfyTopic] = useState(() => localStorage.getItem('mesmanoeuvres_ntfy_topic') || '');
+  const [showNtfyHelp, setShowNtfyHelp] = useState(false);
   const [pompiers, setPompiers] = useState(() => {
     const saved = localStorage.getItem('pompiers');
     const parsed = saved ? JSON.parse(saved) : [];
@@ -878,6 +880,54 @@ function sortGrades(list) {
       }
     } catch (err) {
       alert(`❌ Impossible de joindre le serveur ManoeuvreBip.\n\nVérifiez votre connexion internet.`);
+    }
+  };
+
+  const sendNtfyOD = async () => {
+    const topic = ntfyTopic.trim();
+    if (!topic) {
+      alert("Veuillez saisir un topic ntfy.sh (ex: cs-dijon-od).");
+      return;
+    }
+    localStorage.setItem('mesmanoeuvres_ntfy_topic', topic);
+
+    const motifText = selectedMotif ? selectedMotif.motif : 'Intervention';
+    const codeText = selectedMotif && selectedMotif.code ? ` (${selectedMotif.code})` : '';
+    const adresse = [ticketData.voie, ticketData.commune].filter(Boolean).join(', ') || 'Non précisée';
+
+    const personnelLines = ticketData.personnel
+      .filter(p => (p.nom && p.nom.trim() !== '') || (p.engin && p.engin.trim() !== ''))
+      .map(p => `- ${p.engin || '?'} | ${p.fonction || '-'} | ${[p.grade, p.nom].filter(Boolean).join(' ') || 'Non affecté'}`);
+
+    const lines = [
+      `🚒 Engins : ${ticketData.vehiculeAffiche || 'Non précisé'}`,
+      `📍 Adresse : ${adresse}`,
+      ticketData.centre ? `🏢 Centre : ${ticketData.centre}` : null,
+      ticketData.dateAppel ? `📅 Date : ${ticketData.dateAppel}` : null,
+      ticketData.observations ? `📝 Obs : ${ticketData.observations.trim()}` : null,
+      personnelLines.length > 0 ? `\n👨‍🚒 Armement :\n${personnelLines.join('\n')}` : null
+    ].filter(Boolean);
+
+    try {
+      const resp = await fetch('https://ntfy.sh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic,
+          title: `OD - ${motifText}${codeText}`,
+          message: lines.join('\n'),
+          priority: 4,
+          tags: ['rotating_light', 'fire_engine']
+        })
+      });
+
+      if (resp.ok) {
+        alert(`✅ Ordre de Départ envoyé sur ntfy.sh/${topic} !`);
+      } else {
+        alert(`❌ Erreur lors de l'envoi sur ntfy.sh (code ${resp.status}).`);
+      }
+    } catch (err) {
+      alert(`❌ Impossible de joindre ntfy.sh.\n\nVérifiez votre connexion internet.`);
     }
   };
 
@@ -1596,11 +1646,68 @@ function sortGrades(list) {
                   >
                     📢 Déclencher les Bips
                   </button>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      placeholder="Topic ntfy.sh"
+                      value={ntfyTopic}
+                      onChange={(e) => {
+                        setNtfyTopic(e.target.value);
+                        localStorage.setItem('mesmanoeuvres_ntfy_topic', e.target.value);
+                      }}
+                      style={{
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--surface-color)',
+                        color: 'white',
+                        width: '150px'
+                      }}
+                    />
+                    <button
+                      className="btn btn-confirm"
+                      style={{ background: '#0ea5e9', color: 'white' }}
+                      onClick={sendNtfyOD}
+                    >
+                      📲 Envoyer ntfy.sh
+                    </button>
+                    <button
+                      className="btn"
+                      title="Mode d'emploi ntfy.sh"
+                      style={{ background: '#334155', color: 'white', padding: '0.5rem 0.75rem' }}
+                      onClick={() => setShowNtfyHelp(true)}
+                    >
+                      ❓
+                    </button>
+                  </div>
                   <button className="btn btn-print" onClick={handlePrint}>
                     🖨️ Imprimer
                   </button>
                 </div>
             </>
+          </div>
+        </div>
+      )}
+
+      {showNtfyHelp && (
+        <div className="modal-overlay" onClick={() => setShowNtfyHelp(false)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, backdropFilter: 'blur(4px)' }}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ background: '#1e293b', padding: '2rem', borderRadius: '20px', maxWidth: '480px', width: '90%', color: 'white', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'left' }}>
+            <h2 style={{ color: '#38bdf8', marginTop: 0, fontSize: '20px', fontWeight: 'bold' }}>📲 Mode d'emploi — ntfy.sh</h2>
+            <ol style={{ paddingLeft: '1.25rem', lineHeight: '1.6', color: '#e2e8f0', fontSize: '14px' }}>
+              <li><strong>Installer l'application ntfy</strong> sur votre téléphone (Google Play, App Store ou F-Droid), ou ouvrir <strong>ntfy.sh</strong> dans un navigateur.</li>
+              <li>Dans l'application, appuyez sur <strong>+</strong> pour vous abonner à un <strong>topic</strong> (ex. : <code>cs-dijon-od</code> — choisissez un nom unique).</li>
+              <li>Saisissez exactement ce même nom de topic dans le champ <strong>Topic ntfy.sh</strong> de Mes Manœuvres (il sera mémorisé automatiquement).</li>
+              <li>Cliquez sur <strong>📲 Envoyer ntfy.sh</strong> : l'Ordre de Départ est envoyé instantanément sur tous les téléphones abonnés à ce topic.</li>
+            </ol>
+            <div style={{ marginTop: '1.5rem', textAlign: 'right' }}>
+              <button
+                className="btn"
+                style={{ background: '#475569', color: 'white', padding: '10px 16px', borderRadius: '8px', cursor: 'pointer', border: 'none' }}
+                onClick={() => setShowNtfyHelp(false)}
+              >
+                Fermer
+              </button>
+            </div>
           </div>
         </div>
       )}
