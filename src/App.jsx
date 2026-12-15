@@ -1078,7 +1078,7 @@ function sortGrades(list) {
           <ul style={{ paddingLeft: '1.5rem', marginBottom: '1rem' }}>
             <li><strong>Option A (Recommandée) :</strong> Double-cliquez sur le fichier <code>Mes Manoeuvres Setup.exe</code> pour installer l'application sur l'ordinateur. C'est le mode le plus stable et complet.</li>
             <li><strong>Option B (Portable) :</strong> Si vous ne voulez pas installer, ouvrez le dossier <code>win-unpacked</code> et lancez <code>Mes Manoeuvres.exe</code>.</li>
-            <li><strong>Option C (Navigateur) :</strong> Double-cliquez sur le fichier <code>index.html</code>. L'application s'ouvrira dans votre navigateur (Chrome, Edge...).</li>
+            <li><strong>Option C (Navigateur / En ligne) :</strong> Ouvrez l'application directement depuis son lien web dans votre navigateur (Chrome, Edge...) ou en local via <code>npm run dev</code>.</li>
             <li><em>Rappel important :</em> Vos réglages (personnel, véhicules) sont sauvegardés sur l'ordinateur. Pour passer d'un ordinateur à un autre, utilisez les boutons <strong>Exporter / Importer</strong> dans les Paramètres.</li>
           </ul>
 
